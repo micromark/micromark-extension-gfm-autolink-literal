@@ -13,6 +13,11 @@ import {
 import {codes} from 'micromark-util-symbol'
 
 const wwwPrefix = {tokenize: tokenizeWwwPrefix, partial: true}
+const mailtoPrefix = {
+  tokenize: tokenizeProtocolPrefix('mailto:'),
+  partial: true
+}
+const xmppPrefix = {tokenize: tokenizeProtocolPrefix('xmpp:'), partial: true}
 const domain = {tokenize: tokenizeDomain, partial: true}
 const path = {tokenize: tokenizePath, partial: true}
 const trail = {tokenize: tokenizeTrail, partial: true}
@@ -77,7 +82,6 @@ text[codes.lowercaseW] = [emailAutolink, wwwAutolink]
 // That’s where `markdown-rs` and `cmark-gfm` perform it.
 // It should look for `@`, then for atext backwards, and then for a label
 // forwards.
-// To do: `mailto:`, `xmpp:` protocol as prefix.
 
 /**
  * Email autolink literal.
@@ -85,6 +89,14 @@ text[codes.lowercaseW] = [emailAutolink, wwwAutolink]
  * ```markdown
  * > | a contact@example.org b
  *       ^^^^^^^^^^^^^^^^^^^
+ * ```
+ *
+ * A `mailto:` or `xmpp:` protocol, which then becomes part of the link, is
+ * allowed too:
+ *
+ * ```markdown
+ * > | a mailto:contact@example.org b
+ *       ^^^^^^^^^^^^^^^^^^^^^^^^^
  * ```
  *
  * @this {TokenizeContext}
@@ -96,6 +108,8 @@ function tokenizeEmailAutolink(effects, ok, nok) {
   let dot
   /** @type {boolean} */
   let data
+  /** @type {boolean | undefined} */
+  let resource
 
   return start
 
@@ -116,6 +130,39 @@ function tokenizeEmailAutolink(effects, ok, nok) {
 
     effects.enter('literalAutolink')
     effects.enter('literalAutolinkEmail')
+
+    // A `mailto:` or `xmpp:` protocol is part of the literal.
+    // It must be a word of its own: the character before it may not be
+    // alphanumeric, so `xmailto:` is not a protocol.
+    // Source: <https://github.com/github/cmark-gfm/blob/ef1cfcb/extensions/autolink.c#L299>.
+    if (!asciiAlphanumeric(self.previous)) {
+      if (code === codes.lowercaseM) {
+        return effects.attempt(mailtoPrefix, atext, atext)(code)
+      }
+
+      if (code === codes.lowercaseX) {
+        return effects.attempt(xmppPrefix, xmppAfter, atext)(code)
+      }
+    }
+
+    return atext(code)
+  }
+
+  /**
+   * After `xmpp:`, which allows a resource after a slash.
+   *
+   * ```markdown
+   * > | a xmpp:contact@example.org/home b
+   *          ^
+   * ```
+   *
+   * @type {State}
+   */
+  function xmppAfter(code) {
+    resource = true
+    // Note: the local part may be empty when a protocol is used (GitHub
+    // links `mailto:@example.org`), so `atext` is entered directly: it
+    // accepts `@` as well.
     return atext(code)
   }
 
@@ -178,7 +225,13 @@ function tokenizeEmailAutolink(effects, ok, nok) {
       return emailDomain
     }
 
-    // To do: `/` if xmpp.
+    // A slash starts the resource of an `xmpp:` URI, which may contain more
+    // slashes. The resource ends at the same characters as the domain.
+    // Source: <https://github.com/github/cmark-gfm/blob/ef1cfcb/extensions/autolink.c#L396>.
+    if (resource && code === codes.slash) {
+      effects.consume(code)
+      return emailDomain
+    }
 
     // Note: normally we’d truncate trailing punctuation from the link.
     // However, email autolink literals cannot contain any of those markers,
@@ -223,6 +276,43 @@ function tokenizeEmailAutolink(effects, ok, nok) {
     }
 
     return nok(code)
+  }
+}
+
+/**
+ * Create a tokenizer for a protocol prefix, such as `mailto:`.
+ *
+ * @param {string} protocol
+ *   Protocol to match, including the colon.
+ * @returns {Tokenizer}
+ *   Tokenizer for the protocol.
+ */
+function tokenizeProtocolPrefix(protocol) {
+  return function (effects, ok, nok) {
+    let index = 0
+
+    return inside
+
+    /**
+     * In protocol prefix.
+     *
+     * ```markdown
+     * > | a mailto:contact@example.org b
+     *          ^^^^^^
+     * ```
+     *
+     * @type {State}
+     */
+    function inside(code) {
+      // Note: only the lowercase protocol is allowed, unlike `http://`.
+      if (code === protocol.codePointAt(index)) {
+        effects.consume(code)
+        index++
+        return index === protocol.length ? ok : inside
+      }
+
+      return nok(code)
+    }
   }
 }
 

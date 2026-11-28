@@ -31,7 +31,13 @@ function literalAutolinkWww(token) {
  * @type {Handle}
  */
 function literalAutolinkEmail(token) {
-  anchorFromToken.call(this, token, 'mailto:')
+  const url = this.sliceSerialize(token)
+  // A `mailto:` or `xmpp:` protocol is part of the literal itself.
+  anchorFromToken.call(
+    this,
+    token,
+    url.startsWith('mailto:') || url.startsWith('xmpp:') ? '' : 'mailto:'
+  )
 }
 
 /**

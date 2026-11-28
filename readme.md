@@ -173,7 +173,8 @@ text to explain the URL in prose.
 GFM autolink literals relate to the `<a>` element in HTML.
 See [*§ 4.5.1 The `a` element*][html-a] in the HTML spec for more info.
 When an email autolink is used, the string `mailto:` is prepended when
-generating the `href` attribute of the hyperlink.
+generating the `href` attribute of the hyperlink,
+unless the literal already starts with a `mailto:` or `xmpp:` protocol.
 When a www autolink is used, the string `http://` is prepended.
 
 ## CSS
@@ -226,9 +227,15 @@ httpAutolinkBefore ::= byte - asciiAlpha
 httpAutolinkProtocolAfter ::= byte - eof - eol - asciiControl - unicodeWhitespace - unicodePunctuation
 
 ; Restriction: the code before must be `emailAutolinkBefore`.
+; Restriction: the code before a protocol must not be `asciiAlphanumeric`.
 ; Restriction: `asciiDigit` may not occur in the last label part of the label.
-emailAutolink ::= 1*("+" / "-" / "." / "_" / asciiAlphanumeric) "@" 1*(1*labelSegment labelDotCont) 1*labelSegment
+; Restriction: the local part may be empty when a protocol is used.
+; Restriction: a resource is only allowed after `xmpp:`.
+emailAutolink ::= [emailProtocol] 1*atext "@" 1*(1*labelSegment labelDotCont) 1*labelSegment [emailResource]
 emailAutolinkBefore ::= byte - asciiAlpha - "/"
+emailProtocol ::= "mailto:" / "xmpp:"
+emailResource ::= 1*("/" *(labelSegment / labelDotCont))
+atext ::= "+" / "-" / "." / "_" / asciiAlphanumeric
 
 ; Restriction: `_` may not occur in the last two domain parts.
 domain ::= 1*(urlAmptCont / domainPunctCont / "-" / byte - eof - asciiControl - unicodeWhitespace - unicodePunctuation)

@@ -362,6 +362,121 @@ test('micromark-extension-gfm-autolink-literal', async function (t) {
     }
   )
 
+  await t.test('should support a `mailto:` protocol', async function () {
+    assert.equal(
+      micromark('a mailto:b@c.d e', {
+        extensions: [gfmAutolinkLiteral()],
+        htmlExtensions: [gfmAutolinkLiteralHtml()]
+      }),
+      '<p>a <a href="mailto:b@c.d">mailto:b@c.d</a> e</p>'
+    )
+  })
+
+  await t.test('should support an `xmpp:` protocol', async function () {
+    assert.equal(
+      micromark('a xmpp:b@c.d e', {
+        extensions: [gfmAutolinkLiteral()],
+        htmlExtensions: [gfmAutolinkLiteralHtml()]
+      }),
+      '<p>a <a href="xmpp:b@c.d">xmpp:b@c.d</a> e</p>'
+    )
+  })
+
+  await t.test('should *not* support an uppercase protocol', async function () {
+    assert.equal(
+      micromark('MAILTO:b@c.d Xmpp:b@c.d', {
+        extensions: [gfmAutolinkLiteral()],
+        htmlExtensions: [gfmAutolinkLiteralHtml()]
+      }),
+      '<p>MAILTO:<a href="mailto:b@c.d">b@c.d</a> Xmpp:<a href="mailto:b@c.d">b@c.d</a></p>'
+    )
+  })
+
+  await t.test(
+    'should *not* support a protocol directly after alphanumeric',
+    async function () {
+      assert.equal(
+        micromark('xmailto:b@c.d', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p>xmailto:<a href="mailto:b@c.d">b@c.d</a></p>'
+      )
+    }
+  )
+
+  await t.test(
+    'should support a protocol after other atext',
+    async function () {
+      assert.equal(
+        micromark('a.mailto:b@c.d', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p>a.<a href="mailto:b@c.d">mailto:b@c.d</a></p>'
+      )
+    }
+  )
+
+  await t.test(
+    'should support an empty local part after a protocol',
+    async function () {
+      assert.equal(
+        micromark('mailto:@b.c', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p><a href="mailto:@b.c">mailto:@b.c</a></p>'
+      )
+    }
+  )
+
+  await t.test(
+    'should *not* support a protocol without an email',
+    async function () {
+      assert.equal(
+        micromark('mailto: mailto:b mailto:b@c mailto:b@c.d@', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p>mailto: mailto:b mailto:b@c <a href="mailto:b@c.d">mailto:b@c.d</a>@</p>'
+      )
+    }
+  )
+
+  await t.test('should support a resource after `xmpp:`', async function () {
+    assert.equal(
+      micromark('xmpp:b@c.d/e xmpp:b@c.d/e/f xmpp:b@c.d/e-f.g', {
+        extensions: [gfmAutolinkLiteral()],
+        htmlExtensions: [gfmAutolinkLiteralHtml()]
+      }),
+      '<p><a href="xmpp:b@c.d/e">xmpp:b@c.d/e</a> <a href="xmpp:b@c.d/e/f">xmpp:b@c.d/e/f</a> <a href="xmpp:b@c.d/e-f.g">xmpp:b@c.d/e-f.g</a></p>'
+    )
+  })
+
+  await t.test('should end a resource at `@`', async function () {
+    assert.equal(
+      micromark('xmpp:b@c.d/e@f.g', {
+        extensions: [gfmAutolinkLiteral()],
+        htmlExtensions: [gfmAutolinkLiteralHtml()]
+      }),
+      '<p><a href="xmpp:b@c.d/e">xmpp:b@c.d/e</a>@f.g</p>'
+    )
+  })
+
+  await t.test(
+    'should *not* support a resource after `mailto:`',
+    async function () {
+      assert.equal(
+        micromark('mailto:b@c.d/e', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p><a href="mailto:b@c.d">mailto:b@c.d</a>/e</p>'
+      )
+    }
+  )
+
   await t.test(
     'should not link character reference for `:`',
     async function () {
