@@ -240,7 +240,7 @@ urlAmptCont ::= "&"
 ; Restriction: a counter `balance = 0` is increased for every `(`, and decreased for every `)`.
 ; Restriction: `)` must not be `parenAtEnd`.
 path ::= 1*(urlAmptCont / pathPunctuationCont / "(" / ")" / byte - eof - eol - spaceOrTab)
-; Restriction: must not be followed by `punct`.
+; Restriction: must not be followed by `punct`, except when it contains a matching `)`.
 pathPunctuationCont ::= trailingPunctuation - "<"
 ; Restriction: must be followed by `punct` and `balance` must be less than `0`.
 parenAtEnd ::= ")"

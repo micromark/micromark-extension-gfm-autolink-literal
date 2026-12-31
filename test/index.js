@@ -248,6 +248,32 @@ test('micromark-extension-gfm-autolink-literal', async function (t) {
   )
 
   await t.test(
+    'should keep punctuation before a matching closing paren in a path',
+    async function () {
+      assert.equal(
+        micromark('https://a.bc/padding(_:_:)', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p><a href="https://a.bc/padding(_:_:)">https://a.bc/padding(_:_:)</a></p>'
+      )
+    }
+  )
+
+  await t.test(
+    'should exclude extra punctuation after matching parens in a path',
+    async function () {
+      assert.equal(
+        micromark('www.a.bc/x((y.))).', {
+          extensions: [gfmAutolinkLiteral()],
+          htmlExtensions: [gfmAutolinkLiteralHtml()]
+        }),
+        '<p><a href="http://www.a.bc/x((y.))">www.a.bc/x((y.))</a>).</p>'
+      )
+    }
+  )
+
+  await t.test(
     'should support a closing paren and period after a domain',
     async function () {
       assert.equal(

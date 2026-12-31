@@ -1,5 +1,5 @@
 /**
- * @import {Code, ConstructRecord, Event, Extension, Previous, State, TokenizeContext, Tokenizer} from 'micromark-util-types'
+ * @import {Code, ConstructRecord, Effects, Event, Extension, Previous, State, TokenizeContext, Tokenizer} from 'micromark-util-types'
  */
 
 import {
@@ -15,7 +15,11 @@ import {codes} from 'micromark-util-symbol'
 const wwwPrefix = {tokenize: tokenizeWwwPrefix, partial: true}
 const domain = {tokenize: tokenizeDomain, partial: true}
 const path = {tokenize: tokenizePath, partial: true}
-const trail = {tokenize: tokenizeTrail, partial: true}
+const trail = {tokenize: tokenizeTrail.bind(undefined, false), partial: true}
+const trailInParens = {
+  tokenize: tokenizeTrail.bind(undefined, true),
+  partial: true
+}
 const emailDomainDotTrail = {
   tokenize: tokenizeEmailDomainDotTrail,
   partial: true
@@ -651,7 +655,11 @@ function tokenizePath(effects, ok) {
       code === codes.underscore ||
       code === codes.tilde
     ) {
-      return effects.check(trail, ok, pathAtPunctuation)(code)
+      return effects.check(
+        sizeClose < sizeOpen ? trailInParens : trail,
+        ok,
+        pathAtPunctuation
+      )(code)
     }
 
     if (
@@ -699,10 +707,14 @@ function tokenizePath(effects, ok) {
  *                        ^^^
  * ```
  *
- * @this {TokenizeContext}
- * @type {Tokenizer}
+ * @param {boolean} inParens
+ *   Whether a closing paren would match an opening paren in the path.
+ * @param {Effects} effects
+ * @param {State} ok
+ * @param {State} nok
+ * @returns {State}
  */
-function tokenizeTrail(effects, ok, nok) {
+function tokenizeTrail(inParens, effects, ok, nok) {
   return trail
 
   /**
@@ -716,6 +728,11 @@ function tokenizeTrail(effects, ok, nok) {
    * @type {State}
    */
   function trail(code) {
+    // A matching paren and any punctuation before it belong to the path.
+    if (code === codes.rightParenthesis && inParens) {
+      return nok(code)
+    }
+
     // Regular trailing punctuation.
     if (
       code === codes.exclamationMark ||
